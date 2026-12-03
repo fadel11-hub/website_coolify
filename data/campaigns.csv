@@ -1,0 +1,9 @@
+campaign_id,campaign_name,channel,objective,start_date,end_date,daily_budget
+1,Brand Search Always On,Google Ads,Conversion,2026-06-01,2026-11-30,900000
+2,Generic Keyword,Google Ads,Lead Generation,2026-06-01,2026-11-30,900000
+3,Retargeting Website,Meta Ads,Conversion,2026-06-01,2026-11-30,800000
+4,Awareness Q3,Meta Ads,Awareness,2026-07-01,2026-09-30,800000
+5,Video Challenge,TikTok Ads,Awareness,2026-08-01,2026-10-15,600000
+6,Promo 11.11,TikTok Ads,Conversion,2026-11-01,2026-11-15,600000
+7,B2B Decision Maker,LinkedIn Ads,Lead Generation,2026-06-15,2026-11-30,400000
+8,Newsletter Bulanan,Email,Retention,2026-06-01,2026-11-30,75000
