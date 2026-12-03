@@ -486,6 +486,37 @@ p {
   background: #eefaf7;
   color: #1aa889;
 }
+.service-controls {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin-left: auto;
+  margin-right: 12px;
+}
+.service-controls input,
+.service-controls select {
+  border: 1px solid #e2e7ec;
+  background: #fff;
+  border-radius: 6px;
+  padding: 7px 9px;
+  color: #637084;
+  font: 11px "DM Sans";
+  outline: none;
+}
+.service-controls input {
+  width: 145px;
+}
+.service-controls input:focus,
+.service-controls select:focus {
+  border-color: #43c6a6;
+  box-shadow: 0 0 0 3px #43c6a622;
+}
+.empty {
+  padding: 28px 19px;
+  color: #8b96a4;
+  text-align: center;
+  border-bottom: 1px solid #f0f2f4;
+}
 .th,
 .row {
   display: grid;
