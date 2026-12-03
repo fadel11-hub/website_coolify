@@ -1,0 +1,3 @@
+CREATE TABLE IF NOT EXISTS monitors (id SERIAL PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL, icon TEXT DEFAULT '✦', status TEXT NOT NULL DEFAULT 'Operational', uptime NUMERIC(5,2) NOT NULL DEFAULT 100.00, response_ms INTEGER, last_check TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+CREATE TABLE IF NOT EXISTS checks (id BIGSERIAL PRIMARY KEY, monitor_id INTEGER NOT NULL REFERENCES monitors(id) ON DELETE CASCADE, ok BOOLEAN NOT NULL, response_ms INTEGER, checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+INSERT INTO monitors (name,url,icon,status,uptime,response_ms,last_check) SELECT 'Production API','https://api.pulsewatch.dev','⌁','Operational',99.99,182,NOW() WHERE NOT EXISTS (SELECT 1 FROM monitors);
