@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard Google Ads</title>
+<style>
+:root{--bg:#f9f9f7;--card:#fcfcfb;--ink:#0b0b0b;--sub:#52514e;--mute:#898781;--grid:#e1e0d9;--line:rgba(11,11,11,.1);--s:#2a78d6;--good:#006300;--bad:#b32626}
+@media(prefers-color-scheme:dark){:root{--bg:#0d0d0d;--card:#1a1a19;--ink:#fff;--sub:#c3c2b7;--mute:#898781;--grid:#2c2c2a;--line:rgba(255,255,255,.1);--s:#3987e5;--good:#0ca30c;--bad:#e66767}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:20px}h1{font-size:20px;margin:0}h2{font-size:14px;margin:0 0 10px}
+.sub{color:var(--sub);margin:2px 0 14px}.filters{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+label{color:var(--sub);font-size:12px;display:grid;gap:3px}
+select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.grid{display:grid;gap:12px;margin-bottom:12px}.kpis{grid-template-columns:repeat(4,1fr)}@media(max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}}.two{grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.k{color:var(--sub);font-size:12px}.v{font-size:24px;font-weight:600;margin:2px 0}.d{font-size:12px;color:var(--mute)}.good{color:var(--good)}.bad{color:var(--bad)}
+svg{display:block;width:100%;overflow:visible}svg text{fill:var(--mute);font-size:11px}
+.bar{display:grid;grid-template-columns:150px 1fr 96px;gap:8px;align-items:center;margin:8px 0}.bar i{display:block;height:14px;background:var(--s);border-radius:0 4px 4px 0}.bar span:last-child{text-align:right}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--grid);text-align:right}th:first-child,td:first-child{text-align:left}th{color:var(--sub);font-weight:500;cursor:pointer}
+#tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:12px;box-shadow:0 4px 12px #0003;display:none}
+</style></head><body><main>
+<h1>Dashboard Google Ads</h1><p class="sub" id="period"></p>
+<div class="filters">
+<label>Periode<select id="range"><option value="7">7 hari terakhir</option><option value="30" selected>30 hari terakhir</option><option value="90">90 hari terakhir</option><option value="183">Semua data</option></select></label>
+<label>Kampanye<select id="camp"><option value="">Semua kampanye</option></select></label>
+<label>Perangkat<select id="dev"><option value="">Semua perangkat</option><option>Mobile</option><option>Desktop</option><option>Tablet</option></select></label>
+</div>
+<section class="grid kpis" id="kpis"></section>
+<section class="grid two"><div class="card"><h2>Biaya harian</h2><div id="cCost"></div></div><div class="card"><h2>Konversi harian</h2><div id="cConv"></div></div></section>
+<section class="grid two"><div class="card"><h2>Biaya per kampanye</h2><div id="bCost"></div></div><div class="card"><h2>ROAS per kampanye</h2><div id="bRoas"></div></div></section>
+<section class="grid"><div class="card"><h2>Performa kampanye</h2><div class="scroll" id="tCamp"></div></div>
+<div class="card"><h2>Performa keyword (kampanye Search)</h2><div class="scroll" id="tKw"></div></div></section>
+<div id="tip"></div></main>
+<script src="data.js"></script>
+<script>
+const {dates,entities:E,rows:R}=window.ADS,$=id=>document.getElementById(id);
+const nf=new Intl.NumberFormat('id-ID'),cf=new Intl.NumberFormat('id-ID',{notation:'compact',maximumFractionDigits:1});
+const num=v=>nf.format(Math.round(v)),rp=v=>'Rp'+num(v),rpc=v=>'Rp'+cf.format(v),pct=v=>(v*100).toFixed(2).replace('.',',')+'%',x=v=>v.toFixed(2).replace('.',',')+'x';
+const day=s=>new Date(s+'T00:00').toLocaleDateString('id-ID',{day:'numeric',month:'short'});
+const div=(a,b)=>b?a/b:null,show=(v,f)=>v==null?'-':f(v);
+const blank=()=>({impr:0,clicks:0,cost:0,conv:0,value:0});
+const add=(a,r)=>{a.impr+=r[3];a.clicks+=r[4];a.cost+=r[5];a.conv+=r[6];a.value+=r[7]};
+const total=rs=>rs.reduce((a,r)=>(add(a,r),a),blank());
+const group=(rs,key)=>{const m=new Map;for(const r of rs){const k=key(r);if(!m.has(k))m.set(k,blank());add(m.get(k),r)}return m};
+const M={cost:['Biaya',a=>a.cost,rp],impr:['Impresi',a=>a.impr,num],clicks:['Klik',a=>a.clicks,num],ctr:['CTR',a=>div(a.clicks,a.impr),pct],cpc:['CPC',a=>div(a.cost,a.clicks),rp],conv:['Konversi',a=>a.conv,num],cvr:['CVR',a=>div(a.conv,a.clicks),pct],cpa:['CPA',a=>div(a.cost,a.conv),rp],value:['Nilai konversi',a=>a.value,rp],roas:['ROAS',a=>div(a.value,a.cost),x]};
+[...new Set(E.map(e=>e.campaign))].forEach(c=>$('camp').add(new Option(c,c)));
+
+function tip(el,html){el.onmousemove=e=>{const t=$('tip');t.innerHTML=html(e);t.style.display='block';t.style.left=Math.min(e.clientX+12,innerWidth-t.offsetWidth-8)+'px';t.style.top=e.clientY+12+'px'};el.onmouseleave=()=>$('tip').style.display='none'}
+function line(box,labels,vals,fmt,short){
+  const W=Math.max(box.clientWidth,280),H=200,L=52,B=20,max=Math.max(...vals,1);
+  const step=10**Math.floor(Math.log10(max/4)),s=[1,2,2.5,5,10].map(m=>m*step).find(s=>s*4>=max),top=s*4;
+  const px=i=>L+(vals.length<2?0:i*(W-L-6)/(vals.length-1)),py=v=>6+(H-B-6)*(1-v/top);
+  let g='';for(let i=0;i<=4;i++){const y=py(s*i);g+=`<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${L-6}" y="${y+4}" text-anchor="end">${short(s*i)}</text>`}
+  [0,Math.floor((vals.length-1)/2),vals.length-1].forEach((i,n)=>g+=`<text x="${px(i)}" y="${H-4}" text-anchor="${['start','middle','end'][n]}">${day(labels[i])}</text>`);
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}">${g}<polyline fill="none" stroke="var(--s)" stroke-width="2" stroke-linejoin="round" points="${vals.map((v,i)=>px(i)+','+py(v))}"/><line class="x" y1="6" y2="${H-B}" stroke="var(--mute)" visibility="hidden"/><circle r="4" fill="var(--s)" stroke="var(--card)" stroke-width="2" visibility="hidden"/></svg>`;
+  const svg=box.firstChild,xl=svg.querySelector('.x'),dot=svg.querySelector('circle');
+  tip(svg,e=>{const r=svg.getBoundingClientRect(),i=Math.max(0,Math.min(vals.length-1,Math.round(((e.clientX-r.left)*W/r.width-L)/(W-L-6)*(vals.length-1))));
+    xl.setAttribute('x1',px(i));xl.setAttribute('x2',px(i));dot.setAttribute('cx',px(i));dot.setAttribute('cy',py(vals[i]));xl.style.visibility=dot.style.visibility='visible';return `${day(labels[i])}<br><b>${fmt(vals[i])}</b>`});
+  svg.addEventListener('mouseleave',()=>xl.style.visibility=dot.style.visibility='hidden');
+}
+function bars(box,items,fmt){
+  const max=Math.max(...items.map(i=>i[1]),1e-9);items.sort((a,b)=>b[1]-a[1]);
+  box.innerHTML=items.map(([n,v])=>`<div class="bar"><span>${n}</span><span><i style="width:${v/max*100}%"></i></span><span>${fmt(v)}</span></div>`).join('');
+  [...box.children].forEach((el,i)=>tip(el,()=>`${items[i][0]}<br><b>${fmt(items[i][1])}</b>`));
+}
+const sorts={tCamp:['cost',-1],tKw:['cost',-1]};
+function table(id,first,data,cols,extra=[]){
+  const [k,dir]=sorts[id];
+  const val=d=>k==='name'?d.name:M[k]?M[k][1](d.a)??-1:d[k];
+  data.sort((p,q)=>(val(p)>val(q)?1:val(p)<val(q)?-1:0)*dir);
+  const head=[['name',first],...extra,...cols.map(c=>[c,M[c][0]])];
+  $(id).innerHTML=`<table><thead><tr>${head.map(([h,l])=>`<th data-k="${h}">${l}${h===k?(dir<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>${data.map(d=>`<tr><td>${d.name}</td>${extra.map(([h])=>`<td>${d[h]}</td>`).join('')}${cols.map(c=>`<td>${show(M[c][1](d.a),M[c][2])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  $(id).querySelectorAll('th').forEach(th=>th.onclick=()=>{const h=th.dataset.k;sorts[id]=[h,h===sorts[id][0]?-sorts[id][1]:-1];render()});
+}
+function render(){
+  const n=+$('range').value,from=Math.max(0,dates.length-n),camp=$('camp').value,dev=$('dev').value;
+  const match=R.filter(r=>(!camp||E[r[1]].campaign===camp)&&(!dev||r[2]===dev));
+  const cur=match.filter(r=>r[0]>=from),prev=match.filter(r=>r[0]<from&&r[0]>=from-n);
+  const hasPrev=from-n>=0,t=total(cur),p=total(prev),labels=dates.slice(from);
+  $('period').textContent=`${day(labels[0])} – ${day(labels.at(-1))} 2026 · data dummy`;
+  $('kpis').innerHTML=[['cost',0],['clicks',1],['ctr',1],['cpc',-1],['conv',1],['cpa',-1],['value',1],['roas',1]].map(([k,good])=>{
+    const [name,f,fmt]=M[k],a=f(t),b=f(p);let d='Tidak ada periode pembanding';
+    if(hasPrev&&a!=null&&b){const c=a/b-1;d=`<span class="${good?(c*good>=0?'good':'bad'):''}">${c>=0?'▲':'▼'} ${pct(Math.abs(c))}</span> vs periode sebelumnya`}
+    return `<div class="card"><div class="k">${name}</div><div class="v">${show(a,['cost','value'].includes(k)?rpc:fmt)}</div><div class="d">${d}</div></div>`}).join('');
+  const byDay=group(cur,r=>r[0]),series=k=>labels.map((_,i)=>(byDay.get(from+i)||blank())[k]);
+  line($('cCost'),labels,series('cost'),rp,rpc);line($('cConv'),labels,series('conv'),num,v=>cf.format(v));
+  const bc=[...group(cur,r=>E[r[1]].campaign)];
+  bars($('bCost'),bc.map(([c,a])=>[c,a.cost]),rpc);bars($('bRoas'),bc.map(([c,a])=>[c,div(a.value,a.cost)||0]),x);
+  table('tCamp','Kampanye',bc.map(([name,a])=>({name,a})),Object.keys(M));
+  const kw=[...group(cur.filter(r=>E[r[1]].keyword),r=>r[1])].map(([i,a])=>({name:E[i].keyword,match:E[i].match,qs:E[i].qs,a}));
+  if(kw.length)table('tKw','Keyword',kw,['cost','clicks','ctr','cpc','conv','cpa','roas'],[['match','Match type'],['qs','Quality score']]);
+  else $('tKw').textContent='Kampanye ini tidak memakai keyword.';
+}
+['range','camp','dev'].forEach(i=>$(i).onchange=render);addEventListener('resize',render);render();
+</script></body></html>
